@@ -1,0 +1,220 @@
+========================================
+  LL(1) Parser - Compiler Construction  
+========================================
+
+--- Original Grammar ---
+Expr -> Expr + Term | Term
+Term -> Term * Factor | Factor
+Factor -> ( Expr ) | id
+
+--- After Left Factoring ---
+Expr -> Expr + Term | Term
+Term -> Term * Factor | Factor
+Factor -> ( Expr ) | id
+
+--- After Left Recursion Removal ---
+Expr -> Term ExprPrime
+ExprPrime -> + Term ExprPrime | epsilon
+Term -> Factor TermPrime
+TermPrime -> * Factor TermPrime | epsilon
+Factor -> ( Expr ) | id
+
+--- FIRST Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FIRST Set                              |
++----------------------+----------------------------------------+
+| Expr                 | { (, id }                              |
+| ExprPrime            | { +, epsilon }                         |
+| Factor               | { (, id }                              |
+| Term                 | { (, id }                              |
+| TermPrime            | { *, epsilon }                         |
++----------------------+----------------------------------------+
+
+--- FOLLOW Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FOLLOW Set                             |
++----------------------+----------------------------------------+
+| Expr                 | { $, ) }                               |
+| ExprPrime            | { $, ) }                               |
+| Factor               | { $, ), *, + }                         |
+| Term                 | { $, ), + }                            |
+| TermPrime            | { $, ), + }                            |
++----------------------+----------------------------------------+
+
+--- LL(1) Parsing Table ---
+                | (                     | )                     | *                     | +                     | id                    | $                     |
+----------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+
+Expr            | Expr -> Term ExprPrime|                       |                       |                       | Expr -> Term ExprPrime|                       |
+ExprPrime       |                       | ExprPrime -> epsilon  |                       | ExprPrime -> + Term ExprPrime|                       | ExprPrime -> epsilon  |
+Term            | Term -> Factor TermPrime|                       |                       |                       | Term -> Factor TermPrime|                       |
+TermPrime       |                       | TermPrime -> epsilon  | TermPrime -> * Factor TermPrime| TermPrime -> epsilon  |                       | TermPrime -> epsilon  |
+Factor          | Factor -> ( Expr )    |                       |                       |                       | Factor -> id          |                       |
+----------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+
+
+The grammar IS LL(1).
+
+========================================
+  Parsing Input Strings
+========================================
+
+--- Parsing: "id + * id" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Expr                              id + * id $             Expr -> Term ExprPrime
+2     $ ExprPrime Term                    id + * id $             Term -> Factor TermPrime
+3     $ ExprPrime TermPrime Factor        id + * id $             Factor -> id
+4     $ ExprPrime TermPrime id            id + * id $             Match id
+5     $ ExprPrime TermPrime               + * id $                TermPrime -> epsilon
+6     $ ExprPrime                         + * id $                ExprPrime -> + Term ExprPrime
+7     $ ExprPrime Term +                  + * id $                Match +
+8     $ ExprPrime Term                    * id $                  ERROR: Unexpected '*'
+                                                                  Expected: ( or id
+                                                                  Skipping '*'
+9     $ ExprPrime Term                    id $                    Term -> Factor TermPrime
+10    $ ExprPrime TermPrime Factor        id $                    Factor -> id
+11    $ ExprPrime TermPrime id            id $                    Match id
+12    $ ExprPrime TermPrime               $                       TermPrime -> epsilon
+13    $ ExprPrime                         $                       ExprPrime -> epsilon
+14    $                                   $                       Accept
+
+Result: Parsing completed with 1 error(s).
+
+Errors:
+  [Error 1] Error at position 3: Unexpected '*'
+         Expected: (, id
+            Recovery: Skipping '*'
+
+Parse Tree:
+Expr
+Γö£ΓöÇΓöÇ Term
+Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   ΓööΓöÇΓöÇ id
+Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé       ΓööΓöÇΓöÇ epsilon
+ΓööΓöÇΓöÇ ExprPrime
+    Γö£ΓöÇΓöÇ +
+    Γö£ΓöÇΓöÇ Term
+    Γöé   Γö£ΓöÇΓöÇ Factor
+    Γöé   Γöé   ΓööΓöÇΓöÇ id
+    Γöé   ΓööΓöÇΓöÇ TermPrime
+    Γöé       ΓööΓöÇΓöÇ epsilon
+    ΓööΓöÇΓöÇ ExprPrime
+        ΓööΓöÇΓöÇ epsilon
+
+--- Parsing: "id + +" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Expr                              id + + $                Expr -> Term ExprPrime
+2     $ ExprPrime Term                    id + + $                Term -> Factor TermPrime
+3     $ ExprPrime TermPrime Factor        id + + $                Factor -> id
+4     $ ExprPrime TermPrime id            id + + $                Match id
+5     $ ExprPrime TermPrime               + + $                   TermPrime -> epsilon
+6     $ ExprPrime                         + + $                   ExprPrime -> + Term ExprPrime
+7     $ ExprPrime Term +                  + + $                   Match +
+8     $ ExprPrime Term                    + $                     ERROR: Unexpected '+'
+                                                                  Expected: ( or id
+                                                                  Skipping '+'
+9     $ ExprPrime Term                    $                       ERROR: Unexpected '$'
+                                                                  Expected: ( or id
+                                                                  Skipping '$'
+
+Result: Parsing completed with 2 error(s).
+
+Errors:
+  [Error 1] Error at position 3: Unexpected '+'
+         Expected: (, id
+            Recovery: Skipping '+'
+  [Error 2] Error at position 4: Unexpected '$'
+         Expected: (, id
+            Recovery: Skipping '$'
+
+Parse Tree:
+Expr
+Γö£ΓöÇΓöÇ Term
+Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   ΓööΓöÇΓöÇ id
+Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé       ΓööΓöÇΓöÇ epsilon
+ΓööΓöÇΓöÇ ExprPrime
+    Γö£ΓöÇΓöÇ +
+    Γö£ΓöÇΓöÇ Term
+    ΓööΓöÇΓöÇ ExprPrime
+
+--- Parsing: "( id" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Expr                              ( id $                  Expr -> Term ExprPrime
+2     $ ExprPrime Term                    ( id $                  Term -> Factor TermPrime
+3     $ ExprPrime TermPrime Factor        ( id $                  Factor -> ( Expr )
+4     $ ExprPrime TermPrime ) Expr (      ( id $                  Match (
+5     $ ExprPrime TermPrime ) Expr        id $                    Expr -> Term ExprPrime
+6     $ ExprPrime TermPrime ) ExprPrime Termid $                    Term -> Factor TermPrime
+7     $ ExprPrime TermPrime ) ExprPrime TermPrime Factorid $                    Factor -> id
+8     $ ExprPrime TermPrime ) ExprPrime TermPrime idid $                    Match id
+9     $ ExprPrime TermPrime ) ExprPrime TermPrime$                       TermPrime -> epsilon
+10    $ ExprPrime TermPrime ) ExprPrime   $                       ExprPrime -> epsilon
+11    $ ExprPrime TermPrime )             $                       ERROR: Expected ')', found '$'
+                                                                  Inserting missing ')'
+12    $ ExprPrime TermPrime               $                       TermPrime -> epsilon
+13    $ ExprPrime                         $                       ExprPrime -> epsilon
+14    $                                   $                       Accept
+
+Result: Parsing completed with 1 error(s).
+
+Errors:
+  [Error 1] Error at position 3: Expected ')', found '$'
+            Recovery: Inserting missing ')'
+
+Parse Tree:
+Expr
+Γö£ΓöÇΓöÇ Term
+Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   Γö£ΓöÇΓöÇ (
+Γöé   Γöé   Γö£ΓöÇΓöÇ Expr
+Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ Term
+Γöé   Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ id
+Γöé   Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé   Γöé   Γöé   Γöé       ΓööΓöÇΓöÇ epsilon
+Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ ExprPrime
+Γöé   Γöé   Γöé       ΓööΓöÇΓöÇ epsilon
+Γöé   Γöé   ΓööΓöÇΓöÇ )
+Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé       ΓööΓöÇΓöÇ epsilon
+ΓööΓöÇΓöÇ ExprPrime
+    ΓööΓöÇΓöÇ epsilon
+
+--- Parsing: "+ id" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Expr                              + id $                  ERROR: Unexpected '+'
+                                                                  Expected: ( or id
+                                                                  Skipping '+'
+2     $ Expr                              id $                    Expr -> Term ExprPrime
+3     $ ExprPrime Term                    id $                    Term -> Factor TermPrime
+4     $ ExprPrime TermPrime Factor        id $                    Factor -> id
+5     $ ExprPrime TermPrime id            id $                    Match id
+6     $ ExprPrime TermPrime               $                       TermPrime -> epsilon
+7     $ ExprPrime                         $                       ExprPrime -> epsilon
+8     $                                   $                       Accept
+
+Result: Parsing completed with 1 error(s).
+
+Errors:
+  [Error 1] Error at position 1: Unexpected '+'
+         Expected: (, id
+            Recovery: Skipping '+'
+
+Parse Tree:
+Expr
+Γö£ΓöÇΓöÇ Term
+Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   ΓööΓöÇΓöÇ id
+Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé       ΓööΓöÇΓöÇ epsilon
+ΓööΓöÇΓöÇ ExprPrime
+    ΓööΓöÇΓöÇ epsilon
+
+========================================
+  Output files written to output/
+========================================

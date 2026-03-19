@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CS4031 - LL(1) Parser Report</title>
+<style>
+    @page {
+        size: A4;
+        margin: 2cm;
+    }
+    body {
+        font-family: 'Segoe UI', 'Arial', sans-serif;
+        font-size: 11pt;
+        line-height: 1.6;
+        color: #222;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+    h1 {
+        font-size: 20pt;
+        color: #1a1a2e;
+        border-bottom: 3px solid #16213e;
+        padding-bottom: 8px;
+        margin-top: 30px;
+    }
+    h2 {
+        font-size: 16pt;
+        color: #16213e;
+        border-bottom: 1px solid #ccc;
+        padding-bottom: 5px;
+        margin-top: 25px;
+    }
+    h3 {
+        font-size: 13pt;
+        color: #0f3460;
+        margin-top: 20px;
+    }
+    h4 {
+        font-size: 11pt;
+        color: #333;
+    }
+    table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 15px 0;
+        font-size: 10pt;
+    }
+    th, td {
+        border: 1px solid #ccc;
+        padding: 8px 12px;
+        text-align: left;
+    }
+    th {
+        background-color: #16213e;
+        color: white;
+        font-weight: 600;
+    }
+    tr:nth-child(even) {
+        background-color: #f8f9fa;
+    }
+    code {
+        background-color: #f4f4f4;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-family: 'Consolas', 'Courier New', monospace;
+        font-size: 10pt;
+    }
+    pre {
+        background-color: #f4f4f4;
+        padding: 12px 16px;
+        border-radius: 5px;
+        overflow-x: auto;
+        border: 1px solid #ddd;
+        font-size: 9pt;
+        line-height: 1.4;
+    }
+    pre code {
+        background: none;
+        padding: 0;
+    }
+    hr {
+        border: none;
+        border-top: 2px solid #16213e;
+        margin: 25px 0;
+    }
+    strong {
+        color: #1a1a2e;
+    }
+    em {
+        color: #555;
+    }
+    ul, ol {
+        margin: 8px 0;
+    }
+    li {
+        margin: 4px 0;
+    }
+    p {
+        margin: 8px 0;
+    }
+    blockquote {
+        border-left: 4px solid #16213e;
+        margin: 10px 0;
+        padding: 8px 16px;
+        background-color: #f8f9fa;
+    }
+</style>
+</head>
+<body>
+<h1 id="cs4031-compiler-construction">CS4031 - Compiler Construction</h1>
+<h1 id="assignment-02-ll1-parser-design-implementation">Assignment 02: LL(1) Parser Design &amp; Implementation</h1>
+<p><strong>Team Members:</strong>
+- 23i-0634 — Muhammad Sameer
+- 23i-0650 — Muhammad Omer</p>
+<p><strong>Section:</strong> D<br />
+<strong>Language:</strong> C++ (C++17)<br />
+<strong>Date:</strong> Spring 2026</p>
+<hr />
+<h2 id="1-introduction">1. Introduction</h2>
+<p>This report documents our implementation of a complete <strong>LL(1) predictive parser</strong> in C++. An LL(1) parser is a top-down parser that reads input <strong>L</strong>eft-to-right, produces a <strong>L</strong>eftmost derivation, and uses <strong>1</strong> lookahead symbol to decide which production to apply.</p>
+<p>The parser takes a Context-Free Grammar (CFG) as input, transforms it to make it suitable for LL(1) parsing, computes the necessary FIRST and FOLLOW sets, constructs a parsing table, and then parses input strings using a stack-based algorithm. Error recovery and parse tree generation are also implemented.</p>
+<p><strong>Key stages of the pipeline:</strong>
+1. Read a CFG from a text file
+2. Apply left factoring to remove common prefixes
+3. Remove left recursion (both direct and indirect)
+4. Compute FIRST and FOLLOW sets
+5. Construct the LL(1) parsing table
+6. Parse input strings with a stack-based approach
+7. Handle errors using panic mode recovery
+8. Generate parse trees for accepted strings</p>
+<hr />
+<h2 id="2-approach">2. Approach</h2>
+<h3 id="21-data-structures">2.1 Data Structures</h3>
+<table>
+<thead>
+<tr>
+<th>Structure</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Production</code></td>
+<td>Stores a non-terminal's left-hand side (<code>lhs</code>) and a vector of alternatives (<code>rhs</code>), where each alternative is a vector of symbol strings</td>
+</tr>
+<tr>
+<td><code>Grammar</code></td>
+<td>Holds the start symbol, ordered list of non-terminals, a map from non-terminal → Production, and a set of terminal symbols</td>
+</tr>
+<tr>
+<td><code>FirstFollow</code></td>
+<td>Contains two maps: <code>firstSets[NT] → set&lt;string&gt;</code> and <code>followSets[NT] → set&lt;string&gt;</code></td>
+</tr>
+<tr>
+<td><code>TableEntry</code></td>
+<td>Stores one production (lhs + rhs) for a cell in the parsing table, with an <code>isEmpty</code> flag</td>
+</tr>
+<tr>
+<td><code>Parser</code></td>
+<td>Holds the 2D parsing table as <code>map&lt;string, map&lt;string, TableEntry&gt;&gt;</code></td>
+</tr>
+<tr>
+<td><code>Stack</code></td>
+<td>Custom stack using <code>std::vector&lt;string&gt;</code> with standard push/pop/top/isEmpty/display operations</td>
+</tr>
+<tr>
+<td><code>TreeNode</code></td>
+<td>Parse tree node with a symbol name and vector of child pointers</td>
+</tr>
+<tr>
+<td><code>ParseError</code></td>
+<td>Stores error position, expected/found symbols, message, and recovery action</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-algorithm-implementation-details">2.2 Algorithm Implementation Details</h3>
+<h4 id="reading-the-grammar">Reading the Grammar</h4>
+<ul>
+<li>Each line is parsed by splitting on <code>-&gt;</code> to get the left-hand side and right-hand side</li>
+<li>The right-hand side is split on <code>|</code> to get alternatives</li>
+<li>Each alternative is tokenized into whitespace-separated symbols</li>
+<li><code>@</code> is automatically treated as <code>epsilon</code></li>
+<li>If a non-terminal appears on multiple lines, its alternatives are merged</li>
+</ul>
+<h4 id="left-factoring">Left Factoring</h4>
+<ul>
+<li>For each non-terminal, alternatives are grouped by their first symbol</li>
+<li>If multiple alternatives share a common prefix, the <strong>longest common prefix</strong> is found</li>
+<li>A new non-terminal (<code>XPrime</code>) is created for the differing suffixes</li>
+<li>The original alternatives are replaced with <code>prefix XPrime</code></li>
+<li>Process repeats until no more common prefixes exist</li>
+</ul>
+<h4 id="left-recursion-removal-direct">Left Recursion Removal (Direct)</h4>
+<p>For a non-terminal <code>A</code> with productions <code>A -&gt; Aα₁ | Aα₂ | ... | β₁ | β₂ | ...</code>:
+- Create <code>A -&gt; β₁A' | β₂A' | ...</code>
+- Create <code>A' -&gt; α₁A' | α₂A' | ... | epsilon</code></p>
+<h4 id="left-recursion-removal-indirect">Left Recursion Removal (Indirect)</h4>
+<p>We use the standard textbook algorithm:
+1. Order all non-terminals: A₁, A₂, ..., Aₙ
+2. For i = 1 to n:
+   - For j = 1 to i-1:
+     - If Aᵢ → Aⱼγ exists and Aⱼ → δ₁ | δ₂ | ..., replace with Aᵢ → δ₁γ | δ₂γ | ...
+   - Remove direct left recursion from Aᵢ</p>
+<p>This correctly handles cases like Grammar 4 where <code>Alpha -&gt; Start d</code> creates an indirect cycle.</p>
+<h4 id="first-set-computation">FIRST Set Computation</h4>
+<p>Uses fixed-point iteration:
+- If X is a terminal: FIRST(X) = {X}
+- If X → epsilon: add epsilon to FIRST(X)
+- If X → Y₁Y₂...Yₙ: add FIRST(Y₁) - {epsilon}; if Y₁ derives epsilon, add FIRST(Y₂) - {epsilon}, etc.
+- If all Yᵢ derive epsilon, add epsilon
+- Repeat until no changes occur</p>
+<h4 id="follow-set-computation">FOLLOW Set Computation</h4>
+<p>Uses fixed-point iteration:
+- Place <code>$</code> in FOLLOW(StartSymbol)
+- If A → αBβ: add FIRST(β) - {epsilon} to FOLLOW(B)
+- If A → αB or β derives epsilon: add FOLLOW(A) to FOLLOW(B)
+- Repeat until no changes occur</p>
+<h4 id="ll1-table-construction">LL(1) Table Construction</h4>
+<p>For each production A → α:
+1. For each terminal <code>a</code> in FIRST(α): set M[A, a] = A → α
+2. If epsilon ∈ FIRST(α): for each <code>b</code> in FOLLOW(A), set M[A, b] = A → α
+3. If any cell gets two entries, report an LL(1) conflict</p>
+<h4 id="parsing-algorithm">Parsing Algorithm</h4>
+<p>Uses a stack initialized with <code>[$, StartSymbol]</code>:
+1. X = top of stack, a = current input symbol
+2. If X = a = $: Accept
+3. If X = a: pop and advance input (Match)
+4. If X is non-terminal: look up M[X, a], pop X, push RHS in reverse order
+5. Otherwise: Error</p>
+<h3 id="23-design-decisions">2.3 Design Decisions</h3>
+<ul>
+<li><strong>Multi-character non-terminals</strong>: We use names like <code>ExprPrime</code> instead of <code>E'</code> since the assignment requires multi-character names starting with uppercase</li>
+<li><strong>Symbols are strings</strong>: Both terminals and non-terminals are stored as <code>std::string</code>, distinguished by checking if a symbol exists as a key in the productions map</li>
+<li><strong>Parse tree built during parsing</strong>: Tree nodes are maintained on a parallel stack alongside the parsing stack</li>
+<li><strong>Output to both console and files</strong>: All results are displayed on screen and saved to <code>output/</code> directory</li>
+</ul>
+<h3 id="24-error-recovery-strategy">2.4 Error Recovery Strategy</h3>
+<p>We implemented <strong>Panic Mode Recovery</strong> with two strategies:</p>
+<ol>
+<li>
+<p><strong>Empty table entry</strong> (non-terminal on stack, no production for current input): Skip the input token and retry. This effectively discards unexpected tokens until the parser finds something it can work with.</p>
+</li>
+<li>
+<p><strong>Terminal mismatch</strong> (terminal on stack doesn't match input): Pop the terminal from the stack (as if the missing terminal was "inserted"). This handles cases like missing closing parentheses.</p>
+</li>
+</ol>
+<p>Each error records: position, expected vs found, descriptive message, and the recovery action taken.</p>
+<hr />
+<h2 id="3-challenges">3. Challenges</h2>
+<h3 id="31-indirect-left-recursion">3.1 Indirect Left Recursion</h3>
+<p>The biggest challenge was correctly implementing indirect left recursion removal. The order in which non-terminals are processed matters — we must substitute <code>Aⱼ</code>'s productions into <code>Aᵢ</code> for all j &lt; i before removing direct left recursion from <code>Aᵢ</code>. Getting the epsilon handling right during substitution (when Aⱼ → epsilon, and we substitute into Aᵢ → Aⱼγ, the result should just be γ) required careful coding.</p>
+<h3 id="32-parse-tree-construction-during-parsing">3.2 Parse Tree Construction During Parsing</h3>
+<p>Building the parse tree alongside stack-based parsing was tricky. We maintain a parallel stack of <code>TreeNode*</code> pointers. When a non-terminal is expanded, its children are created and pushed onto both the parse stack (in reverse for correct processing order) and added to the tree node's children list (in forward order for correct display). Getting the ordering right required reversing the children after they were added.</p>
+<h3 id="33-left-factoring-with-multiple-passes">3.3 Left Factoring with Multiple Passes</h3>
+<p>Left factoring sometimes requires multiple passes — factoring one set of alternatives may reveal new common prefixes. We solved this by running the factoring loop until no changes occur in a complete pass.</p>
+<h3 id="34-firstfollow-fixed-point-convergence">3.4 FIRST/FOLLOW Fixed-Point Convergence</h3>
+<p>Both FIRST and FOLLOW sets are computed using a "repeat until no changes" loop. The key subtlety is that FOLLOW depends on FIRST, and FOLLOW entries for one non-terminal can affect FOLLOW entries for others (via the rule: if A → αB and B is at the end, add FOLLOW(A) to FOLLOW(B)). Our implementation correctly handles this by iterating until full convergence.</p>
+<hr />
+<h2 id="4-test-cases">4. Test Cases</h2>
+<h3 id="41-grammar-1-simple-grammar-with-epsilon">4.1 Grammar 1 — Simple Grammar with Epsilon</h3>
+<div class="codehilite"><pre><span></span><code><span class="n">Start</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kr">First</span><span class="w"> </span><span class="n">Second</span>
+<span class="kr">First</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">epsilon</span>
+<span class="n">Second</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">b</span>
+</code></pre></div>
+
+<p><strong>Tests:</strong> <code>a b</code> ✓ (accepted), <code>b</code> ✓ (accepted via epsilon), <code>a</code> ✗ (error: missing <code>b</code>), <code>a a</code> ✗ (error), <code>c</code> ✗ (error)</p>
+<h3 id="42-grammar-2-expression-grammar-left-recursion">4.2 Grammar 2 — Expression Grammar (Left Recursion)</h3>
+<div class="codehilite"><pre><span></span><code><span class="n">Expr</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Expr</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Term</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">Term</span>
+<span class="n">Term</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Term</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Factor</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">Factor</span>
+<span class="n">Factor</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="p">(</span><span class="w"> </span><span class="n">Expr</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">id</span>
+</code></pre></div>
+
+<p><strong>After transformation:</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">Expr</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Term</span><span class="w"> </span><span class="n">ExprPrime</span>
+<span class="n">ExprPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Term</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">epsilon</span>
+<span class="n">Term</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Factor</span><span class="w"> </span><span class="n">TermPrime</span>
+<span class="n">TermPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Factor</span><span class="w"> </span><span class="n">TermPrime</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">epsilon</span>
+<span class="n">Factor</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="p">(</span><span class="w"> </span><span class="n">Expr</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">id</span>
+</code></pre></div>
+
+<p><strong>Tests:</strong>
+- <code>id + id * id</code> ✓ — basic expression with both operators
+- <code>( id + id ) * id</code> ✓ — parenthesized sub-expression
+- <code>id * id + id</code> ✓ — operator precedence test
+- <code>id</code> ✓ — simplest valid expression
+- <code>( id )</code> ✓ — single parenthesized id
+- <code>id + * id</code> ✗ — consecutive operators (1 error detected)
+- <code>id + +</code> ✗ — double operator (2 errors)
+- <code>( id</code> ✗ — missing closing parenthesis (1 error, recovery inserts <code>)</code>)
+- <code>+ id</code> ✗ — starts with operator (1 error, recovery skips <code>+</code>)</p>
+<h3 id="43-grammar-3-statement-grammar-left-factoring-dangling-else">4.3 Grammar 3 — Statement Grammar (Left Factoring + Dangling Else)</h3>
+<div class="codehilite"><pre><span></span><code><span class="n">Stmt</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nf">if</span><span class="w"> </span><span class="n">Cond</span><span class="w"> </span><span class="n">then</span><span class="w"> </span><span class="n">Stmt</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nf">if</span><span class="w"> </span><span class="n">Cond</span><span class="w"> </span><span class="n">then</span><span class="w"> </span><span class="n">Stmt</span><span class="w"> </span><span class="n">else</span><span class="w"> </span><span class="n">Stmt</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">a</span>
+<span class="n">Cond</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">b</span>
+</code></pre></div>
+
+<p><strong>After left factoring:</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">Stmt</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nf">if</span><span class="w"> </span><span class="n">Cond</span><span class="w"> </span><span class="n">then</span><span class="w"> </span><span class="n">Stmt</span><span class="w"> </span><span class="n">StmtPrime</span>
+<span class="n">StmtPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">epsilon</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">else</span><span class="w"> </span><span class="n">Stmt</span>
+<span class="n">Cond</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">b</span>
+</code></pre></div>
+
+<p><strong>Note:</strong> This grammar has a known LL(1) conflict (the dangling else ambiguity). Our parser correctly detects and reports this conflict.</p>
+<p><strong>Tests:</strong> <code>if b then a</code> ✓, <code>a</code> ✓, <code>if b then if b then a</code> ✓</p>
+<h3 id="44-grammar-4-indirect-left-recursion">4.4 Grammar 4 — Indirect Left Recursion</h3>
+<div class="codehilite"><pre><span></span><code><span class="n">Start</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Alpha</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">b</span>
+<span class="n">Alpha</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Alpha</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">Start</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">epsilon</span>
+</code></pre></div>
+
+<p><strong>After transformation:</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">Start</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Alpha</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">b</span>
+<span class="n">Alpha</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="n">AlphaPrime</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">AlphaPrime</span>
+<span class="n">AlphaPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="n">AlphaPrime</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="n">AlphaPrime</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">epsilon</span>
+</code></pre></div>
+
+<p>The indirect recursion (<code>Alpha -&gt; Start d -&gt; Alpha a d</code>) is correctly resolved by first substituting Start's productions into Alpha, then removing direct left recursion.</p>
+<p><strong>Note:</strong> This grammar also has LL(1) conflicts after transformation, which are correctly detected.</p>
+<hr />
+<h2 id="5-verification">5. Verification</h2>
+<h3 id="51-firstfollow-verification">5.1 FIRST/FOLLOW Verification</h3>
+<p>We manually computed FIRST and FOLLOW sets for all four grammars and compared them against our program's output:</p>
+<table>
+<thead>
+<tr>
+<th>Non-Terminal</th>
+<th>Expected FIRST</th>
+<th>Program Output</th>
+<th>✓/✗</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Expr</td>
+<td>{ (, id }</td>
+<td>{ (, id }</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>ExprPrime</td>
+<td>{ +, ε }</td>
+<td>{ +, epsilon }</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Term</td>
+<td>{ (, id }</td>
+<td>{ (, id }</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>TermPrime</td>
+<td>{ *, ε }</td>
+<td>{ *, epsilon }</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Factor</td>
+<td>{ (, id }</td>
+<td>{ (, id }</td>
+<td>✓</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Non-Terminal</th>
+<th>Expected FOLLOW</th>
+<th>Program Output</th>
+<th>✓/✗</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Expr</td>
+<td>{ $, ) }</td>
+<td>{ $, ) }</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>ExprPrime</td>
+<td>{ $, ) }</td>
+<td>{ $, ) }</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Term</td>
+<td>{ +, $, ) }</td>
+<td>{ $, ), + }</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>TermPrime</td>
+<td>{ +, $, ) }</td>
+<td>{ $, ), + }</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Factor</td>
+<td>{ *, +, $, ) }</td>
+<td>{ $, ), *, + }</td>
+<td>✓</td>
+</tr>
+</tbody>
+</table>
+<h3 id="52-parsing-trace-verification">5.2 Parsing Trace Verification</h3>
+<p>We compared the parsing trace for <code>id + id $</code> against the example trace given in the assignment specification. Our output matches step-by-step:
+- Step 1: Expr → Term ExprPrime ✓
+- Step 2: Term → Factor TermPrime ✓
+- Step 3: Factor → id ✓
+- Step 4: Match id ✓
+- ... (all subsequent steps match)</p>
+<h3 id="53-error-recovery-verification">5.3 Error Recovery Verification</h3>
+<ul>
+<li><code>id + * id</code>: Error correctly detected at position 3 (unexpected <code>*</code>), skipped, parsing continues and finishes with 1 error</li>
+<li><code>( id</code>: Missing <code>)</code> detected at end of input, inserted by recovery, parsing completes with 1 error</li>
+<li><code>+ id</code>: Unexpected <code>+</code> at position 1, skipped, then <code>id</code> parsed normally, 1 error</li>
+</ul>
+<h3 id="54-grammar-transformation-verification">5.4 Grammar Transformation Verification</h3>
+<ul>
+<li>Left factoring on Grammar 3 produces the expected <code>StmtPrime</code> non-terminal</li>
+<li>Left recursion removal on Grammar 2 matches the textbook transformation exactly</li>
+<li>Indirect left recursion on Grammar 4 correctly substitutes and eliminates the cycle</li>
+</ul>
+<hr />
+<h2 id="6-sample-outputs">6. Sample Outputs</h2>
+<h3 id="61-expression-grammar-parsing-id-id-id">6.1 Expression Grammar — Parsing <code>id + id * id</code></h3>
+<div class="codehilite"><pre><span></span><code><span class="n">Step</span><span class="w">  </span><span class="n">Stack</span><span class="w">                               </span><span class="n">Input</span><span class="w">                   </span><span class="n">Action</span>
+<span class="o">------------------------------------------------------------------------------------------</span>
+<span class="mi">1</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">Expr</span><span class="w">                              </span><span class="n">id</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">          </span><span class="n">Expr</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Term</span><span class="w"> </span><span class="n">ExprPrime</span>
+<span class="mi">2</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">Term</span><span class="w">                    </span><span class="n">id</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">          </span><span class="n">Term</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Factor</span><span class="w"> </span><span class="n">TermPrime</span>
+<span class="mi">3</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w"> </span><span class="n">Factor</span><span class="w">        </span><span class="n">id</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">          </span><span class="n">Factor</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">id</span>
+<span class="mi">4</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w"> </span><span class="n">id</span><span class="w">            </span><span class="n">id</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">          </span><span class="n">Match</span><span class="w"> </span><span class="n">id</span>
+<span class="mi">5</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w">               </span><span class="o">+</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">             </span><span class="n">TermPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">epsilon</span>
+<span class="mi">6</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w">                         </span><span class="o">+</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">             </span><span class="n">ExprPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Term</span><span class="w"> </span><span class="n">ExprPrime</span>
+<span class="mi">7</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">Term</span><span class="w"> </span><span class="o">+</span><span class="w">                  </span><span class="o">+</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">             </span><span class="n">Match</span><span class="w"> </span><span class="o">+</span>
+<span class="mi">8</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">Term</span><span class="w">                    </span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">               </span><span class="n">Term</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Factor</span><span class="w"> </span><span class="n">TermPrime</span>
+<span class="mi">9</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w"> </span><span class="n">Factor</span><span class="w">        </span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">               </span><span class="n">Factor</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">id</span>
+<span class="mi">10</span><span class="w">    </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w"> </span><span class="n">id</span><span class="w">            </span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">               </span><span class="n">Match</span><span class="w"> </span><span class="n">id</span>
+<span class="mi">11</span><span class="w">    </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w">               </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">                  </span><span class="n">TermPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Factor</span><span class="w"> </span><span class="n">TermPrime</span>
+<span class="mi">12</span><span class="w">    </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w"> </span><span class="n">Factor</span><span class="w"> </span><span class="o">*</span><span class="w">      </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">                  </span><span class="n">Match</span><span class="w"> </span><span class="o">*</span>
+<span class="mi">13</span><span class="w">    </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w"> </span><span class="n">Factor</span><span class="w">        </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">                    </span><span class="n">Factor</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">id</span>
+<span class="mi">14</span><span class="w">    </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w"> </span><span class="n">id</span><span class="w">            </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">                    </span><span class="n">Match</span><span class="w"> </span><span class="n">id</span>
+<span class="mi">15</span><span class="w">    </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w">               </span><span class="err">$</span><span class="w">                       </span><span class="n">TermPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">epsilon</span>
+<span class="mi">16</span><span class="w">    </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w">                         </span><span class="err">$</span><span class="w">                       </span><span class="n">ExprPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">epsilon</span>
+<span class="mi">17</span><span class="w">    </span><span class="err">$</span><span class="w">                                   </span><span class="err">$</span><span class="w">                       </span><span class="n">Accept</span>
+
+<span class="n">Result</span><span class="o">:</span><span class="w"> </span><span class="kt">String</span><span class="w"> </span><span class="n">accepted</span><span class="w"> </span><span class="n">successfully</span><span class="o">!</span>
+</code></pre></div>
+
+<h3 id="62-parse-tree-for-id-id-id">6.2 Parse Tree for <code>id + id * id</code></h3>
+<div class="codehilite"><pre><span></span><code>Expr
+├── Term
+│   ├── Factor
+│   │   └── id
+│   └── TermPrime
+│       └── epsilon
+└── ExprPrime
+    ├── +
+    ├── Term
+    │   ├── Factor
+    │   │   └── id
+    │   └── TermPrime
+    │       ├── *
+    │       ├── Factor
+    │       │   └── id
+    │       └── TermPrime
+    │           └── epsilon
+    └── ExprPrime
+        └── epsilon
+</code></pre></div>
+
+<h3 id="63-error-handling-parsing-id-id">6.3 Error Handling — Parsing <code>id + * id</code></h3>
+<div class="codehilite"><pre><span></span><code><span class="n">Step</span><span class="w">  </span><span class="n">Stack</span><span class="w">                               </span><span class="n">Input</span><span class="w">                   </span><span class="n">Action</span>
+<span class="o">------------------------------------------------------------------------------------------</span>
+<span class="mi">1</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">Expr</span><span class="w">                              </span><span class="n">id</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">             </span><span class="n">Expr</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Term</span><span class="w"> </span><span class="n">ExprPrime</span>
+<span class="mi">2</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">Term</span><span class="w">                    </span><span class="n">id</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">             </span><span class="n">Term</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Factor</span><span class="w"> </span><span class="n">TermPrime</span>
+<span class="mi">3</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w"> </span><span class="n">Factor</span><span class="w">        </span><span class="n">id</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">             </span><span class="n">Factor</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">id</span>
+<span class="mi">4</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w"> </span><span class="n">id</span><span class="w">            </span><span class="n">id</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">             </span><span class="n">Match</span><span class="w"> </span><span class="n">id</span>
+<span class="mi">5</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">TermPrime</span><span class="w">               </span><span class="o">+</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">                </span><span class="n">TermPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">epsilon</span>
+<span class="mi">6</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w">                         </span><span class="o">+</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">                </span><span class="n">ExprPrime</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Term</span><span class="w"> </span><span class="n">ExprPrime</span>
+<span class="mi">7</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">Term</span><span class="w"> </span><span class="o">+</span><span class="w">                  </span><span class="o">+</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">                </span><span class="n">Match</span><span class="w"> </span><span class="o">+</span>
+<span class="mi">8</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">Term</span><span class="w">                    </span><span class="o">*</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">                  </span><span class="nf">ERROR</span><span class="o">:</span><span class="w"> </span><span class="n">Unexpected</span><span class="w"> </span><span class="s">&#39;*&#39;</span>
+<span class="w">                                                                  </span><span class="n">Expected</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="w"> </span><span class="kr">or</span><span class="w"> </span><span class="n">id</span>
+<span class="w">                                                                  </span><span class="n">Skipping</span><span class="w"> </span><span class="s">&#39;*&#39;</span>
+<span class="mi">9</span><span class="w">     </span><span class="err">$</span><span class="w"> </span><span class="n">ExprPrime</span><span class="w"> </span><span class="n">Term</span><span class="w">                    </span><span class="n">id</span><span class="w"> </span><span class="err">$</span><span class="w">                    </span><span class="n">Term</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Factor</span><span class="w"> </span><span class="n">TermPrime</span>
+<span class="p">...</span>
+<span class="n">Result</span><span class="o">:</span><span class="w"> </span><span class="n">Parsing</span><span class="w"> </span><span class="n">completed</span><span class="w"> </span><span class="n">with</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="nf">error</span><span class="p">(</span><span class="n">s</span><span class="p">).</span>
+
+<span class="n">Errors</span><span class="o">:</span>
+<span class="w">  </span><span class="p">[</span><span class="nf">Error</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="nf">Error</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="n">position</span><span class="w"> </span><span class="mi">3</span><span class="o">:</span><span class="w"> </span><span class="n">Unexpected</span><span class="w"> </span><span class="s">&#39;*&#39;</span>
+<span class="w">         </span><span class="n">Expected</span><span class="o">:</span><span class="w"> </span><span class="p">(,</span><span class="w"> </span><span class="n">id</span>
+<span class="w">            </span><span class="kr">Recovery</span><span class="o">:</span><span class="w"> </span><span class="n">Skipping</span><span class="w"> </span><span class="s">&#39;*&#39;</span>
+</code></pre></div>
+
+<hr />
+<h2 id="7-conclusion">7. Conclusion</h2>
+<h3 id="lessons-learned">Lessons Learned</h3>
+<ol>
+<li>
+<p><strong>Grammar transformations are order-sensitive</strong>: Left factoring should be applied before left recursion removal, and indirect left recursion requires careful ordering of non-terminals.</p>
+</li>
+<li>
+<p><strong>Fixed-point algorithms are elegant</strong>: Both FIRST and FOLLOW computations use the same "repeat until stable" pattern, which naturally handles complex interdependencies between sets.</p>
+</li>
+<li>
+<p><strong>Error recovery is a balancing act</strong>: Panic mode is simple to implement but can cascade — skipping one token may cause further errors. The key insight is that having <em>any</em> recovery is better than stopping at the first error.</p>
+</li>
+<li>
+<p><strong>LL(1) limitations are real</strong>: The dangling else problem (Grammar 3) and certain indirect recursion patterns (Grammar 4) produce grammars that aren't LL(1), which our parser correctly detects rather than silently producing wrong results.</p>
+</li>
+<li>
+<p><strong>Modular design pays off</strong>: Separating the code into grammar, first/follow, parser, stack, tree, and error handler modules made debugging and testing much easier — we could test each component independently before integration.</p>
+</li>
+</ol>
+<h3 id="summary">Summary</h3>
+<p>We successfully implemented a complete LL(1) parser in C++ that handles all required features: grammar reading, left factoring, direct and indirect left recursion removal, FIRST/FOLLOW computation, LL(1) table construction with conflict detection, stack-based predictive parsing, panic mode error recovery, and parse tree generation with ASCII art display. The parser was tested with 4 different grammars and multiple valid and invalid input strings.</p>
+<hr />
+<p><em>Report prepared by Muhammad Sameer (23i-0634) and Muhammad Omer (23i-0650), Section D.</em></p>
+</body>
+</html>

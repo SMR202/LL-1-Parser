@@ -1,0 +1,196 @@
+========================================
+  LL(1) Parser - Compiler Construction  
+========================================
+
+--- Original Grammar ---
+Start -> Alpha a | b
+Alpha -> Alpha c | Start d | epsilon
+
+--- After Left Factoring ---
+Start -> Alpha a | b
+Alpha -> Alpha c | Start d | epsilon
+
+--- After Left Recursion Removal ---
+Start -> Alpha a | b
+Alpha -> b d AlphaPrime | AlphaPrime
+AlphaPrime -> c AlphaPrime | a d AlphaPrime | epsilon
+WARNING: LL(1) conflict at M[Start, b]: already has Start -> Alpha a, trying to add Start -> b
+WARNING: LL(1) conflict at M[Alpha, a]: already has Alpha -> AlphaPrime, trying to add Alpha -> AlphaPrime
+
+WARNING: LL(1) conflict at M[AlphaPrime, a]: already has AlphaPrime -> a d AlphaPrime, trying to add AlphaPrime -> epsilon
+--- FIRST Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FIRST Set                              |
++----------------------+----------------------------------------+
+| Alpha                | { a, b, c, epsilon }                   |
+| AlphaPrime           | { a, c, epsilon }                      |
+| Start                | { a, b, c }                            |
++----------------------+----------------------------------------+
+
+--- FOLLOW Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FOLLOW Set                             |
++----------------------+----------------------------------------+
+| Alpha                | { a }                                  |
+| AlphaPrime           | { a }                                  |
+| Start                | { $ }                                  |
++----------------------+----------------------------------------+
+
+--- LL(1) Parsing Table ---
+                | a                     | b                     | c                     | d                     | $                     |
+----------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+
+Start           | Start -> Alpha a      | Start -> Alpha a      | Start -> Alpha a      |                       |                       |
+Alpha           | Alpha -> AlphaPrime   | Alpha -> b d AlphaPrime| Alpha -> AlphaPrime   |                       |                       |
+AlphaPrime      | AlphaPrime -> a d AlphaPrime|                       | AlphaPrime -> c AlphaPrime|                       |                       |
+----------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+
+
+The grammar is NOT LL(1) (conflicts detected).
+
+WARNING: Grammar is not LL(1). Parsing may produce incorrect results.
+
+========================================
+  Parsing Input Strings
+========================================
+
+--- Parsing: "a" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             a $                     Start -> Alpha a
+2     $ a Alpha                           a $                     Alpha -> AlphaPrime
+3     $ a AlphaPrime                      a $                     AlphaPrime -> a d AlphaPrime
+4     $ a AlphaPrime d a                  a $                     Match a
+5     $ a AlphaPrime d                    $                       ERROR: Expected 'd', found '$'
+                                                                  Inserting missing 'd'
+6     $ a AlphaPrime                      $                       ERROR: Unexpected '$'
+                                                                  Expected: a or c
+                                                                  Skipping '$'
+
+Result: Parsing completed with 2 error(s).
+
+Errors:
+  [Error 1] Error at position 2: Expected 'd', found '$'
+            Recovery: Inserting missing 'd'
+  [Error 2] Error at position 2: Unexpected '$'
+         Expected: a, c
+            Recovery: Skipping '$'
+
+Parse Tree:
+Start
+Γö£ΓöÇΓöÇ Alpha
+Γöé   ΓööΓöÇΓöÇ AlphaPrime
+Γöé       Γö£ΓöÇΓöÇ a
+Γöé       Γö£ΓöÇΓöÇ d
+Γöé       ΓööΓöÇΓöÇ AlphaPrime
+ΓööΓöÇΓöÇ a
+
+--- Parsing: "b" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             b $                     Start -> Alpha a
+2     $ a Alpha                           b $                     Alpha -> b d AlphaPrime
+3     $ a AlphaPrime d b                  b $                     Match b
+4     $ a AlphaPrime d                    $                       ERROR: Expected 'd', found '$'
+                                                                  Inserting missing 'd'
+5     $ a AlphaPrime                      $                       ERROR: Unexpected '$'
+                                                                  Expected: a or c
+                                                                  Skipping '$'
+
+Result: Parsing completed with 2 error(s).
+
+Errors:
+  [Error 1] Error at position 2: Expected 'd', found '$'
+            Recovery: Inserting missing 'd'
+  [Error 2] Error at position 2: Unexpected '$'
+         Expected: a, c
+            Recovery: Skipping '$'
+
+Parse Tree:
+Start
+Γö£ΓöÇΓöÇ Alpha
+Γöé   Γö£ΓöÇΓöÇ b
+Γöé   Γö£ΓöÇΓöÇ d
+Γöé   ΓööΓöÇΓöÇ AlphaPrime
+ΓööΓöÇΓöÇ a
+
+--- Parsing: "b d a" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             b d a $                 Start -> Alpha a
+2     $ a Alpha                           b d a $                 Alpha -> b d AlphaPrime
+3     $ a AlphaPrime d b                  b d a $                 Match b
+4     $ a AlphaPrime d                    d a $                   Match d
+5     $ a AlphaPrime                      a $                     AlphaPrime -> a d AlphaPrime
+6     $ a AlphaPrime d a                  a $                     Match a
+7     $ a AlphaPrime d                    $                       ERROR: Expected 'd', found '$'
+                                                                  Inserting missing 'd'
+8     $ a AlphaPrime                      $                       ERROR: Unexpected '$'
+                                                                  Expected: a or c
+                                                                  Skipping '$'
+
+Result: Parsing completed with 2 error(s).
+
+Errors:
+  [Error 1] Error at position 4: Expected 'd', found '$'
+            Recovery: Inserting missing 'd'
+  [Error 2] Error at position 4: Unexpected '$'
+         Expected: a, c
+            Recovery: Skipping '$'
+
+Parse Tree:
+Start
+Γö£ΓöÇΓöÇ Alpha
+Γöé   Γö£ΓöÇΓöÇ b
+Γöé   Γö£ΓöÇΓöÇ d
+Γöé   ΓööΓöÇΓöÇ AlphaPrime
+Γöé       Γö£ΓöÇΓöÇ a
+Γöé       Γö£ΓöÇΓöÇ d
+Γöé       ΓööΓöÇΓöÇ AlphaPrime
+ΓööΓöÇΓöÇ a
+
+--- Parsing: "a c a" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             a c a $                 Start -> Alpha a
+2     $ a Alpha                           a c a $                 Alpha -> AlphaPrime
+3     $ a AlphaPrime                      a c a $                 AlphaPrime -> a d AlphaPrime
+4     $ a AlphaPrime d a                  a c a $                 Match a
+5     $ a AlphaPrime d                    c a $                   ERROR: Expected 'd', found 'c'
+                                                                  Inserting missing 'd'
+6     $ a AlphaPrime                      c a $                   AlphaPrime -> c AlphaPrime
+7     $ a AlphaPrime c                    c a $                   Match c
+8     $ a AlphaPrime                      a $                     AlphaPrime -> a d AlphaPrime
+9     $ a AlphaPrime d a                  a $                     Match a
+10    $ a AlphaPrime d                    $                       ERROR: Expected 'd', found '$'
+                                                                  Inserting missing 'd'
+11    $ a AlphaPrime                      $                       ERROR: Unexpected '$'
+                                                                  Expected: a or c
+                                                                  Skipping '$'
+
+Result: Parsing completed with 3 error(s).
+
+Errors:
+  [Error 1] Error at position 2: Expected 'd', found 'c'
+            Recovery: Inserting missing 'd'
+  [Error 2] Error at position 4: Expected 'd', found '$'
+            Recovery: Inserting missing 'd'
+  [Error 3] Error at position 4: Unexpected '$'
+         Expected: a, c
+            Recovery: Skipping '$'
+
+Parse Tree:
+Start
+Γö£ΓöÇΓöÇ Alpha
+Γöé   ΓööΓöÇΓöÇ AlphaPrime
+Γöé       Γö£ΓöÇΓöÇ a
+Γöé       Γö£ΓöÇΓöÇ d
+Γöé       ΓööΓöÇΓöÇ AlphaPrime
+Γöé           Γö£ΓöÇΓöÇ c
+Γöé           ΓööΓöÇΓöÇ AlphaPrime
+Γöé               Γö£ΓöÇΓöÇ a
+Γöé               Γö£ΓöÇΓöÇ d
+Γöé               ΓööΓöÇΓöÇ AlphaPrime
+ΓööΓöÇΓöÇ a
+
+========================================
+  Output files written to output/
+========================================

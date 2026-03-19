@@ -1,0 +1,10 @@
+After Left Factoring:
+Stmt -> a | if Cond then Stmt StmtPrime
+StmtPrime -> epsilon | else Stmt
+Cond -> b
+
+After Left Recursion Removal:
+Stmt -> a | if Cond then Stmt StmtPrime
+StmtPrime -> epsilon | else Stmt
+Cond -> b
+

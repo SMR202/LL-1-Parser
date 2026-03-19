@@ -1,0 +1,190 @@
+========================================
+  LL(1) Parser - Compiler Construction  
+========================================
+
+--- Original Grammar ---
+Stmt -> if Cond then Stmt | if Cond then Stmt else Stmt | a
+Cond -> b
+
+--- After Left Factoring ---
+Stmt -> a | if Cond then Stmt StmtPrime
+StmtPrime -> epsilon | else Stmt
+Cond -> b
+
+--- After Left Recursion Removal ---
+Stmt -> a | if Cond then Stmt StmtPrime
+StmtPrime -> epsilon | else Stmt
+Cond -> b
+
+--- FIRST Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FIRST Set                              |
++----------------------+----------------------------------------+
+| Cond                 | { b }                                  |
+| Stmt                 | { a, if }                              |
+| StmtPrime            | { else, epsilon }                      |
++----------------------+----------------------------------------+
+
+--- FOLLOW Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FOLLOW Set                             |
++----------------------+----------------------------------------+
+| Cond                 | { then }                               |
+| Stmt                 | { $, else }                            |
+| StmtPrime            | { $, else }                            |
++----------------------+----------------------------------------+
+WARNING: LL(1) conflict at M[StmtPrime, else]: already has StmtPrime -> epsilon, trying to add StmtPrime -> else Stmt
+
+--- LL(1) Parsing Table ---
+                | a                     | b                     | else                  | if                    | then                  | $                     |
+----------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+
+Stmt            | Stmt -> a             |                       |                       | Stmt -> if Cond then Stmt StmtPrime|                       |                       |
+StmtPrime       |                       |                       | StmtPrime -> epsilon  |                       |                       | StmtPrime -> epsilon  |
+Cond            |                       | Cond -> b             |                       |                       |                       |                       |
+----------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+
+
+The grammar is NOT LL(1) (conflicts detected).
+
+WARNING: Grammar is not LL(1). Parsing may produce incorrect results.
+
+========================================
+  Parsing Input Strings
+========================================
+
+--- Parsing: "id + * id" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Stmt                              id + * id $             ERROR: Unexpected 'id'
+                                                                  Expected: a or if
+                                                                  Skipping 'id'
+2     $ Stmt                              + * id $                ERROR: Unexpected '+'
+                                                                  Expected: a or if
+                                                                  Skipping '+'
+3     $ Stmt                              * id $                  ERROR: Unexpected '*'
+                                                                  Expected: a or if
+                                                                  Skipping '*'
+4     $ Stmt                              id $                    ERROR: Unexpected 'id'
+                                                                  Expected: a or if
+                                                                  Skipping 'id'
+5     $ Stmt                              $                       ERROR: Unexpected '$'
+                                                                  Expected: a or if
+                                                                  Skipping '$'
+
+Result: Parsing completed with 5 error(s).
+
+Errors:
+  [Error 1] Error at position 1: Unexpected 'id'
+         Expected: a, if
+            Recovery: Skipping 'id'
+  [Error 2] Error at position 2: Unexpected '+'
+         Expected: a, if
+            Recovery: Skipping '+'
+  [Error 3] Error at position 3: Unexpected '*'
+         Expected: a, if
+            Recovery: Skipping '*'
+  [Error 4] Error at position 4: Unexpected 'id'
+         Expected: a, if
+            Recovery: Skipping 'id'
+  [Error 5] Error at position 5: Unexpected '$'
+         Expected: a, if
+            Recovery: Skipping '$'
+
+Parse Tree:
+Stmt
+
+--- Parsing: "id + +" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Stmt                              id + + $                ERROR: Unexpected 'id'
+                                                                  Expected: a or if
+                                                                  Skipping 'id'
+2     $ Stmt                              + + $                   ERROR: Unexpected '+'
+                                                                  Expected: a or if
+                                                                  Skipping '+'
+3     $ Stmt                              + $                     ERROR: Unexpected '+'
+                                                                  Expected: a or if
+                                                                  Skipping '+'
+4     $ Stmt                              $                       ERROR: Unexpected '$'
+                                                                  Expected: a or if
+                                                                  Skipping '$'
+
+Result: Parsing completed with 4 error(s).
+
+Errors:
+  [Error 1] Error at position 1: Unexpected 'id'
+         Expected: a, if
+            Recovery: Skipping 'id'
+  [Error 2] Error at position 2: Unexpected '+'
+         Expected: a, if
+            Recovery: Skipping '+'
+  [Error 3] Error at position 3: Unexpected '+'
+         Expected: a, if
+            Recovery: Skipping '+'
+  [Error 4] Error at position 4: Unexpected '$'
+         Expected: a, if
+            Recovery: Skipping '$'
+
+Parse Tree:
+Stmt
+
+--- Parsing: "( id" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Stmt                              ( id $                  ERROR: Unexpected '('
+                                                                  Expected: a or if
+                                                                  Skipping '('
+2     $ Stmt                              id $                    ERROR: Unexpected 'id'
+                                                                  Expected: a or if
+                                                                  Skipping 'id'
+3     $ Stmt                              $                       ERROR: Unexpected '$'
+                                                                  Expected: a or if
+                                                                  Skipping '$'
+
+Result: Parsing completed with 3 error(s).
+
+Errors:
+  [Error 1] Error at position 1: Unexpected '('
+         Expected: a, if
+            Recovery: Skipping '('
+  [Error 2] Error at position 2: Unexpected 'id'
+         Expected: a, if
+            Recovery: Skipping 'id'
+  [Error 3] Error at position 3: Unexpected '$'
+         Expected: a, if
+            Recovery: Skipping '$'
+
+Parse Tree:
+Stmt
+
+--- Parsing: "+ id" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Stmt                              + id $                  ERROR: Unexpected '+'
+                                                                  Expected: a or if
+                                                                  Skipping '+'
+2     $ Stmt                              id $                    ERROR: Unexpected 'id'
+                                                                  Expected: a or if
+                                                                  Skipping 'id'
+3     $ Stmt                              $                       ERROR: Unexpected '$'
+                                                                  Expected: a or if
+                                                                  Skipping '$'
+
+Result: Parsing completed with 3 error(s).
+
+Errors:
+  [Error 1] Error at position 1: Unexpected '+'
+         Expected: a, if
+            Recovery: Skipping '+'
+  [Error 2] Error at position 2: Unexpected 'id'
+         Expected: a, if
+            Recovery: Skipping 'id'
+  [Error 3] Error at position 3: Unexpected '$'
+         Expected: a, if
+            Recovery: Skipping '$'
+
+Parse Tree:
+Stmt
+
+========================================
+  Output files written to output/
+========================================

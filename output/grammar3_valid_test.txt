@@ -1,0 +1,134 @@
+========================================
+  LL(1) Parser - Compiler Construction  
+========================================
+
+--- Original Grammar ---
+Stmt -> if Cond then Stmt | if Cond then Stmt else Stmt | a
+Cond -> b
+
+--- After Left Factoring ---
+Stmt -> a | if Cond then Stmt StmtPrime
+StmtPrime -> epsilon | else Stmt
+Cond -> b
+
+--- After Left Recursion Removal ---
+Stmt -> a | if Cond then Stmt StmtPrime
+StmtPrime -> epsilon | else Stmt
+Cond -> b
+
+--- FIRST Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FIRST Set                              |
++----------------------+----------------------------------------+
+| Cond                 | { b }                                  |
+| Stmt                 | { a, if }                              |
+| StmtPrime            | { else, epsilon }                      |
++----------------------+----------------------------------------+
+
+--- FOLLOW Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FOLLOW Set                             |
++----------------------+----------------------------------------+
+| Cond                 | { then }                               |
+| Stmt                 | { $, else }                            |
+| StmtPrime            | { $, else }                            |
++----------------------+----------------------------------------+
+WARNING: LL(1) conflict at M[StmtPrime, else]: already has StmtPrime -> epsilon, trying to add StmtPrime -> else Stmt
+
+--- LL(1) Parsing Table ---
+                | a                     | b                     | else                  | if                    | then                  | $                     |
+----------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+
+Stmt            | Stmt -> a             |                       |                       | Stmt -> if Cond then Stmt StmtPrime|                       |                       |
+StmtPrime       |                       |                       | StmtPrime -> epsilon  |                       |                       | StmtPrime -> epsilon  |
+Cond            |                       | Cond -> b             |                       |                       |                       |                       |
+----------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+
+
+The grammar is NOT LL(1) (conflicts detected).
+
+WARNING: Grammar is not LL(1). Parsing may produce incorrect results.
+
+========================================
+  Parsing Input Strings
+========================================
+
+--- Parsing: "if b then a" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Stmt                              if b then a $           Stmt -> if Cond then Stmt StmtPrime
+2     $ StmtPrime Stmt then Cond if       if b then a $           Match if
+3     $ StmtPrime Stmt then Cond          b then a $              Cond -> b
+4     $ StmtPrime Stmt then b             b then a $              Match b
+5     $ StmtPrime Stmt then               then a $                Match then
+6     $ StmtPrime Stmt                    a $                     Stmt -> a
+7     $ StmtPrime a                       a $                     Match a
+8     $ StmtPrime                         $                       StmtPrime -> epsilon
+9     $                                   $                       Accept
+
+Result: String accepted successfully!
+
+Parse Tree:
+Stmt
+Γö£ΓöÇΓöÇ if
+Γö£ΓöÇΓöÇ Cond
+Γöé   ΓööΓöÇΓöÇ b
+Γö£ΓöÇΓöÇ then
+Γö£ΓöÇΓöÇ Stmt
+Γöé   ΓööΓöÇΓöÇ a
+ΓööΓöÇΓöÇ StmtPrime
+    ΓööΓöÇΓöÇ epsilon
+
+--- Parsing: "a" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Stmt                              a $                     Stmt -> a
+2     $ a                                 a $                     Match a
+3     $                                   $                       Accept
+
+Result: String accepted successfully!
+
+Parse Tree:
+Stmt
+ΓööΓöÇΓöÇ a
+
+--- Parsing: "if b then if b then a" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Stmt                              if b then if b then a $ Stmt -> if Cond then Stmt StmtPrime
+2     $ StmtPrime Stmt then Cond if       if b then if b then a $ Match if
+3     $ StmtPrime Stmt then Cond          b then if b then a $    Cond -> b
+4     $ StmtPrime Stmt then b             b then if b then a $    Match b
+5     $ StmtPrime Stmt then               then if b then a $      Match then
+6     $ StmtPrime Stmt                    if b then a $           Stmt -> if Cond then Stmt StmtPrime
+7     $ StmtPrime StmtPrime Stmt then Cond ifif b then a $           Match if
+8     $ StmtPrime StmtPrime Stmt then Condb then a $              Cond -> b
+9     $ StmtPrime StmtPrime Stmt then b   b then a $              Match b
+10    $ StmtPrime StmtPrime Stmt then     then a $                Match then
+11    $ StmtPrime StmtPrime Stmt          a $                     Stmt -> a
+12    $ StmtPrime StmtPrime a             a $                     Match a
+13    $ StmtPrime StmtPrime               $                       StmtPrime -> epsilon
+14    $ StmtPrime                         $                       StmtPrime -> epsilon
+15    $                                   $                       Accept
+
+Result: String accepted successfully!
+
+Parse Tree:
+Stmt
+Γö£ΓöÇΓöÇ if
+Γö£ΓöÇΓöÇ Cond
+Γöé   ΓööΓöÇΓöÇ b
+Γö£ΓöÇΓöÇ then
+Γö£ΓöÇΓöÇ Stmt
+Γöé   Γö£ΓöÇΓöÇ if
+Γöé   Γö£ΓöÇΓöÇ Cond
+Γöé   Γöé   ΓööΓöÇΓöÇ b
+Γöé   Γö£ΓöÇΓöÇ then
+Γöé   Γö£ΓöÇΓöÇ Stmt
+Γöé   Γöé   ΓööΓöÇΓöÇ a
+Γöé   ΓööΓöÇΓöÇ StmtPrime
+Γöé       ΓööΓöÇΓöÇ epsilon
+ΓööΓöÇΓöÇ StmtPrime
+    ΓööΓöÇΓöÇ epsilon
+
+========================================
+  Output files written to output/
+========================================

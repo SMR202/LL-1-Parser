@@ -1,0 +1,33 @@
+Input: "if b then a"
+Stmt
+├── if
+├── Cond
+│   └── b
+├── then
+├── Stmt
+│   └── a
+└── StmtPrime
+    └── epsilon
+
+Input: "a"
+Stmt
+└── a
+
+Input: "if b then if b then a"
+Stmt
+├── if
+├── Cond
+│   └── b
+├── then
+├── Stmt
+│   ├── if
+│   ├── Cond
+│   │   └── b
+│   ├── then
+│   ├── Stmt
+│   │   └── a
+│   └── StmtPrime
+│       └── epsilon
+└── StmtPrime
+    └── epsilon
+
