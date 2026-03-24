@@ -27,18 +27,26 @@ make
 ```
 
 ### Examples:
+
+> **Important:** Each grammar has its own input files with matching terminals.  
+> Don't mix them — e.g. `input_valid.txt` only works with `grammar2.txt`.
+
 ```bash
-# Test with expression grammar and valid inputs
+# Grammar 1 (simple grammar with epsilon) — terminals: a, b
+./parser input/grammar1.txt input/grammar1_valid.txt
+./parser input/grammar1.txt input/grammar1_errors.txt
+
+# Grammar 2 (expression grammar, left recursion) — terminals: id, +, *, (, )
 ./parser input/grammar2.txt input/input_valid.txt
-
-# Test with simple grammar
-./parser input/grammar1.txt input/input_edge_cases.txt
-
-# Test with statement grammar (left factoring)
-./parser input/grammar3.txt input/input_valid.txt
-
-# Test error handling
 ./parser input/grammar2.txt input/input_errors.txt
+./parser input/grammar2.txt input/input_edge_cases.txt
+
+# Grammar 3 (if/then/else, left factoring) — terminals: if, then, else, a, b
+./parser input/grammar3.txt input/grammar3_valid.txt
+./parser input/grammar3.txt input/grammar3_errors.txt
+
+# Grammar 4 (indirect left recursion) — terminals: a, b, c, d
+./parser input/grammar4.txt input/grammar4_valid.txt
 ```
 
 ## Input File Format
@@ -74,11 +82,12 @@ id + id * id
 
 ## Sample Grammar Files
 
-| File | Description | Demonstrates |
-|------|-------------|-------------|
-| `grammar1.txt` | Simple grammar | Epsilon productions, basic parsing |
-| `grammar2.txt` | Expression grammar | Left recursion removal |
-| `grammar3.txt` | Statement grammar | Left factoring (if/then/else) |
+| File | Description | Input Files | Demonstrates |
+|------|-------------|-------------|-------------|
+| `grammar1.txt` | Simple grammar | `grammar1_valid.txt`, `grammar1_errors.txt` | Epsilon productions, basic parsing |
+| `grammar2.txt` | Expression grammar | `input_valid.txt`, `input_errors.txt`, `input_edge_cases.txt` | Left recursion removal |
+| `grammar3.txt` | Statement grammar | `grammar3_valid.txt`, `grammar3_errors.txt` | Left factoring (if/then/else) |
+| `grammar4.txt` | Indirect recursion | `grammar4_valid.txt` | Indirect left recursion removal |
 
 ## Output Files
 Generated in the `output/` directory:

@@ -1,45 +1,67 @@
-Input: "if b then a"
-Step  Stack                               Input                   Action
-------------------------------------------------------------------------------------------
-1     $ Stmt                              if b then a $           Stmt -> if Cond then Stmt StmtPrime
-2     $ StmtPrime Stmt then Cond if       if b then a $           Match if
-3     $ StmtPrime Stmt then Cond          b then a $              Cond -> b
-4     $ StmtPrime Stmt then b             b then a $              Match b
-5     $ StmtPrime Stmt then               then a $                Match then
-6     $ StmtPrime Stmt                    a $                     Stmt -> a
-7     $ StmtPrime a                       a $                     Match a
-8     $ StmtPrime                         $                       StmtPrime -> epsilon
-9     $                                   $                       Accept
-
-Result: String accepted successfully!
-
 Input: "a"
 Step  Stack                               Input                   Action
 ------------------------------------------------------------------------------------------
-1     $ Stmt                              a $                     Stmt -> a
-2     $ a                                 a $                     Match a
-3     $                                   $                       Accept
+1     $ Start                             a $                     Start -> Alpha a
+2     $ a Alpha                           a $                     Alpha -> AlphaPrime
+3     $ a AlphaPrime                      a $                     AlphaPrime -> a d AlphaPrime
+4     $ a AlphaPrime d a                  a $                     Match a
+5     $ a AlphaPrime d                    $                       ERROR: Expected 'd', found '$'
+                                                                  Inserting missing 'd'
+6     $ a AlphaPrime                      $                       ERROR: Unexpected '$'
+                                                                  Expected: a or c
+                                                                  Skipping '$'
 
-Result: String accepted successfully!
+Result: Parsing completed with 2 error(s).
 
-Input: "if b then if b then a"
+Input: "b"
 Step  Stack                               Input                   Action
 ------------------------------------------------------------------------------------------
-1     $ Stmt                              if b then if b then a $ Stmt -> if Cond then Stmt StmtPrime
-2     $ StmtPrime Stmt then Cond if       if b then if b then a $ Match if
-3     $ StmtPrime Stmt then Cond          b then if b then a $    Cond -> b
-4     $ StmtPrime Stmt then b             b then if b then a $    Match b
-5     $ StmtPrime Stmt then               then if b then a $      Match then
-6     $ StmtPrime Stmt                    if b then a $           Stmt -> if Cond then Stmt StmtPrime
-7     $ StmtPrime StmtPrime Stmt then Cond ifif b then a $           Match if
-8     $ StmtPrime StmtPrime Stmt then Condb then a $              Cond -> b
-9     $ StmtPrime StmtPrime Stmt then b   b then a $              Match b
-10    $ StmtPrime StmtPrime Stmt then     then a $                Match then
-11    $ StmtPrime StmtPrime Stmt          a $                     Stmt -> a
-12    $ StmtPrime StmtPrime a             a $                     Match a
-13    $ StmtPrime StmtPrime               $                       StmtPrime -> epsilon
-14    $ StmtPrime                         $                       StmtPrime -> epsilon
-15    $                                   $                       Accept
+1     $ Start                             b $                     Start -> Alpha a
+2     $ a Alpha                           b $                     Alpha -> b d AlphaPrime
+3     $ a AlphaPrime d b                  b $                     Match b
+4     $ a AlphaPrime d                    $                       ERROR: Expected 'd', found '$'
+                                                                  Inserting missing 'd'
+5     $ a AlphaPrime                      $                       ERROR: Unexpected '$'
+                                                                  Expected: a or c
+                                                                  Skipping '$'
 
-Result: String accepted successfully!
+Result: Parsing completed with 2 error(s).
+
+Input: "b d a"
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             b d a $                 Start -> Alpha a
+2     $ a Alpha                           b d a $                 Alpha -> b d AlphaPrime
+3     $ a AlphaPrime d b                  b d a $                 Match b
+4     $ a AlphaPrime d                    d a $                   Match d
+5     $ a AlphaPrime                      a $                     AlphaPrime -> a d AlphaPrime
+6     $ a AlphaPrime d a                  a $                     Match a
+7     $ a AlphaPrime d                    $                       ERROR: Expected 'd', found '$'
+                                                                  Inserting missing 'd'
+8     $ a AlphaPrime                      $                       ERROR: Unexpected '$'
+                                                                  Expected: a or c
+                                                                  Skipping '$'
+
+Result: Parsing completed with 2 error(s).
+
+Input: "a c a"
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             a c a $                 Start -> Alpha a
+2     $ a Alpha                           a c a $                 Alpha -> AlphaPrime
+3     $ a AlphaPrime                      a c a $                 AlphaPrime -> a d AlphaPrime
+4     $ a AlphaPrime d a                  a c a $                 Match a
+5     $ a AlphaPrime d                    c a $                   ERROR: Expected 'd', found 'c'
+                                                                  Inserting missing 'd'
+6     $ a AlphaPrime                      c a $                   AlphaPrime -> c AlphaPrime
+7     $ a AlphaPrime c                    c a $                   Match c
+8     $ a AlphaPrime                      a $                     AlphaPrime -> a d AlphaPrime
+9     $ a AlphaPrime d a                  a $                     Match a
+10    $ a AlphaPrime d                    $                       ERROR: Expected 'd', found '$'
+                                                                  Inserting missing 'd'
+11    $ a AlphaPrime                      $                       ERROR: Unexpected '$'
+                                                                  Expected: a or c
+                                                                  Skipping '$'
+
+Result: Parsing completed with 3 error(s).
 

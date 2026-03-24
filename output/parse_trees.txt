@@ -1,33 +1,42 @@
-Input: "if b then a"
-Stmt
-├── if
-├── Cond
-│   └── b
-├── then
-├── Stmt
-│   └── a
-└── StmtPrime
-    └── epsilon
-
 Input: "a"
-Stmt
-└── a
+Start
+|--- Alpha
+│   |--- AlphaPrime
+│       |--- a
+│       |--- d
+│       |--- AlphaPrime
+|--- a
 
-Input: "if b then if b then a"
-Stmt
-├── if
-├── Cond
-│   └── b
-├── then
-├── Stmt
-│   ├── if
-│   ├── Cond
-│   │   └── b
-│   ├── then
-│   ├── Stmt
-│   │   └── a
-│   └── StmtPrime
-│       └── epsilon
-└── StmtPrime
-    └── epsilon
+Input: "b"
+Start
+|--- Alpha
+│   |--- b
+│   |--- d
+│   |--- AlphaPrime
+|--- a
+
+Input: "b d a"
+Start
+|--- Alpha
+│   |--- b
+│   |--- d
+│   |--- AlphaPrime
+│       |--- a
+│       |--- d
+│       |--- AlphaPrime
+|--- a
+
+Input: "a c a"
+Start
+|--- Alpha
+│   |--- AlphaPrime
+│       |--- a
+│       |--- d
+│       |--- AlphaPrime
+│           |--- c
+│           |--- AlphaPrime
+│               |--- a
+│               |--- d
+│               |--- AlphaPrime
+|--- a
 

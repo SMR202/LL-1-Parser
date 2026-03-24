@@ -1,0 +1,241 @@
+========================================
+  LL(1) Parser - Compiler Construction  
+========================================
+
+--- Original Grammar ---
+Expr -> Expr + Term | Term
+Term -> Term * Factor | Factor
+Factor -> ( Expr ) | id
+
+--- After Left Factoring ---
+Expr -> Expr + Term | Term
+Term -> Term * Factor | Factor
+Factor -> ( Expr ) | id
+
+--- After Left Recursion Removal ---
+Expr -> Term ExprPrime
+ExprPrime -> + Term ExprPrime | epsilon
+Term -> Factor TermPrime
+TermPrime -> * Factor TermPrime | epsilon
+Factor -> ( Expr ) | id
+
+--- FIRST Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FIRST Set                              |
++----------------------+----------------------------------------+
+| Expr                 | { (, id }                              |
+| ExprPrime            | { +, epsilon }                         |
+| Factor               | { (, id }                              |
+| Term                 | { (, id }                              |
+| TermPrime            | { *, epsilon }                         |
++----------------------+----------------------------------------+
+
+--- FOLLOW Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FOLLOW Set                             |
++----------------------+----------------------------------------+
+| Expr                 | { $, ) }                               |
+| ExprPrime            | { $, ) }                               |
+| Factor               | { $, ), *, + }                         |
+| Term                 | { $, ), + }                            |
+| TermPrime            | { $, ), + }                            |
++----------------------+----------------------------------------+
+
+--- LL(1) Parsing Table ---
+                | (                     | )                     | *                     | +                     | id                    | $                     |
+----------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+
+Expr            | Expr -> Term ExprPrime|                       |                       |                       | Expr -> Term ExprPrime|                       |
+ExprPrime       |                       | ExprPrime -> epsilon  |                       | ExprPrime -> + Term ExprPrime|                       | ExprPrime -> epsilon  |
+Term            | Term -> Factor TermPrime|                       |                       |                       | Term -> Factor TermPrime|                       |
+TermPrime       |                       | TermPrime -> epsilon  | TermPrime -> * Factor TermPrime| TermPrime -> epsilon  |                       | TermPrime -> epsilon  |
+Factor          | Factor -> ( Expr )    |                       |                       |                       | Factor -> id          |                       |
+----------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+-----------------------+
+
+The grammar IS LL(1).
+
+========================================
+  Parsing Input Strings
+========================================
+
+--- Parsing: "id" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Expr                              id $                    Expr -> Term ExprPrime
+2     $ ExprPrime Term                    id $                    Term -> Factor TermPrime
+3     $ ExprPrime TermPrime Factor        id $                    Factor -> id
+4     $ ExprPrime TermPrime id            id $                    Match id
+5     $ ExprPrime TermPrime               $                       TermPrime -> epsilon
+6     $ ExprPrime                         $                       ExprPrime -> epsilon
+7     $                                   $                       Accept
+
+Result: String accepted successfully!
+
+Parse Tree:
+Expr
+Γö£ΓöÇΓöÇ Term
+Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   ΓööΓöÇΓöÇ id
+Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé       ΓööΓöÇΓöÇ epsilon
+ΓööΓöÇΓöÇ ExprPrime
+    ΓööΓöÇΓöÇ epsilon
+
+--- Parsing: "( ( id ) )" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Expr                              ( ( id ) ) $            Expr -> Term ExprPrime
+2     $ ExprPrime Term                    ( ( id ) ) $            Term -> Factor TermPrime
+3     $ ExprPrime TermPrime Factor        ( ( id ) ) $            Factor -> ( Expr )
+4     $ ExprPrime TermPrime ) Expr (      ( ( id ) ) $            Match (
+5     $ ExprPrime TermPrime ) Expr        ( id ) ) $              Expr -> Term ExprPrime
+6     $ ExprPrime TermPrime ) ExprPrime Term( id ) ) $              Term -> Factor TermPrime
+7     $ ExprPrime TermPrime ) ExprPrime TermPrime Factor( id ) ) $              Factor -> ( Expr )
+8     $ ExprPrime TermPrime ) ExprPrime TermPrime ) Expr (( id ) ) $              Match (
+9     $ ExprPrime TermPrime ) ExprPrime TermPrime ) Exprid ) ) $                Expr -> Term ExprPrime
+10    $ ExprPrime TermPrime ) ExprPrime TermPrime ) ExprPrime Termid ) ) $                Term -> Factor TermPrime
+11    $ ExprPrime TermPrime ) ExprPrime TermPrime ) ExprPrime TermPrime Factorid ) ) $                Factor -> id
+12    $ ExprPrime TermPrime ) ExprPrime TermPrime ) ExprPrime TermPrime idid ) ) $                Match id
+13    $ ExprPrime TermPrime ) ExprPrime TermPrime ) ExprPrime TermPrime) ) $                   TermPrime -> epsilon
+14    $ ExprPrime TermPrime ) ExprPrime TermPrime ) ExprPrime) ) $                   ExprPrime -> epsilon
+15    $ ExprPrime TermPrime ) ExprPrime TermPrime )) ) $                   Match )
+16    $ ExprPrime TermPrime ) ExprPrime TermPrime) $                     TermPrime -> epsilon
+17    $ ExprPrime TermPrime ) ExprPrime   ) $                     ExprPrime -> epsilon
+18    $ ExprPrime TermPrime )             ) $                     Match )
+19    $ ExprPrime TermPrime               $                       TermPrime -> epsilon
+20    $ ExprPrime                         $                       ExprPrime -> epsilon
+21    $                                   $                       Accept
+
+Result: String accepted successfully!
+
+Parse Tree:
+Expr
+Γö£ΓöÇΓöÇ Term
+Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   Γö£ΓöÇΓöÇ (
+Γöé   Γöé   Γö£ΓöÇΓöÇ Expr
+Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ Term
+Γöé   Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ (
+Γöé   Γöé   Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ Expr
+Γöé   Γöé   Γöé   Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ Term
+Γöé   Γöé   Γöé   Γöé   Γöé   Γöé   Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   Γöé   Γöé   Γöé   Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ id
+Γöé   Γöé   Γöé   Γöé   Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé   Γöé   Γöé   Γöé   Γöé   Γöé   Γöé       ΓööΓöÇΓöÇ epsilon
+Γöé   Γöé   Γöé   Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ ExprPrime
+Γöé   Γöé   Γöé   Γöé   Γöé   Γöé       ΓööΓöÇΓöÇ epsilon
+Γöé   Γöé   Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ )
+Γöé   Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé   Γöé   Γöé   Γöé       ΓööΓöÇΓöÇ epsilon
+Γöé   Γöé   Γöé   ΓööΓöÇΓöÇ ExprPrime
+Γöé   Γöé   Γöé       ΓööΓöÇΓöÇ epsilon
+Γöé   Γöé   ΓööΓöÇΓöÇ )
+Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé       ΓööΓöÇΓöÇ epsilon
+ΓööΓöÇΓöÇ ExprPrime
+    ΓööΓöÇΓöÇ epsilon
+
+--- Parsing: "id + id + id + id" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Expr                              id + id + id + id $     Expr -> Term ExprPrime
+2     $ ExprPrime Term                    id + id + id + id $     Term -> Factor TermPrime
+3     $ ExprPrime TermPrime Factor        id + id + id + id $     Factor -> id
+4     $ ExprPrime TermPrime id            id + id + id + id $     Match id
+5     $ ExprPrime TermPrime               + id + id + id $        TermPrime -> epsilon
+6     $ ExprPrime                         + id + id + id $        ExprPrime -> + Term ExprPrime
+7     $ ExprPrime Term +                  + id + id + id $        Match +
+8     $ ExprPrime Term                    id + id + id $          Term -> Factor TermPrime
+9     $ ExprPrime TermPrime Factor        id + id + id $          Factor -> id
+10    $ ExprPrime TermPrime id            id + id + id $          Match id
+11    $ ExprPrime TermPrime               + id + id $             TermPrime -> epsilon
+12    $ ExprPrime                         + id + id $             ExprPrime -> + Term ExprPrime
+13    $ ExprPrime Term +                  + id + id $             Match +
+14    $ ExprPrime Term                    id + id $               Term -> Factor TermPrime
+15    $ ExprPrime TermPrime Factor        id + id $               Factor -> id
+16    $ ExprPrime TermPrime id            id + id $               Match id
+17    $ ExprPrime TermPrime               + id $                  TermPrime -> epsilon
+18    $ ExprPrime                         + id $                  ExprPrime -> + Term ExprPrime
+19    $ ExprPrime Term +                  + id $                  Match +
+20    $ ExprPrime Term                    id $                    Term -> Factor TermPrime
+21    $ ExprPrime TermPrime Factor        id $                    Factor -> id
+22    $ ExprPrime TermPrime id            id $                    Match id
+23    $ ExprPrime TermPrime               $                       TermPrime -> epsilon
+24    $ ExprPrime                         $                       ExprPrime -> epsilon
+25    $                                   $                       Accept
+
+Result: String accepted successfully!
+
+Parse Tree:
+Expr
+Γö£ΓöÇΓöÇ Term
+Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   ΓööΓöÇΓöÇ id
+Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé       ΓööΓöÇΓöÇ epsilon
+ΓööΓöÇΓöÇ ExprPrime
+    Γö£ΓöÇΓöÇ +
+    Γö£ΓöÇΓöÇ Term
+    Γöé   Γö£ΓöÇΓöÇ Factor
+    Γöé   Γöé   ΓööΓöÇΓöÇ id
+    Γöé   ΓööΓöÇΓöÇ TermPrime
+    Γöé       ΓööΓöÇΓöÇ epsilon
+    ΓööΓöÇΓöÇ ExprPrime
+        Γö£ΓöÇΓöÇ +
+        Γö£ΓöÇΓöÇ Term
+        Γöé   Γö£ΓöÇΓöÇ Factor
+        Γöé   Γöé   ΓööΓöÇΓöÇ id
+        Γöé   ΓööΓöÇΓöÇ TermPrime
+        Γöé       ΓööΓöÇΓöÇ epsilon
+        ΓööΓöÇΓöÇ ExprPrime
+            Γö£ΓöÇΓöÇ +
+            Γö£ΓöÇΓöÇ Term
+            Γöé   Γö£ΓöÇΓöÇ Factor
+            Γöé   Γöé   ΓööΓöÇΓöÇ id
+            Γöé   ΓööΓöÇΓöÇ TermPrime
+            Γöé       ΓööΓöÇΓöÇ epsilon
+            ΓööΓöÇΓöÇ ExprPrime
+                ΓööΓöÇΓöÇ epsilon
+
+--- Parsing: "id * id * id" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Expr                              id * id * id $          Expr -> Term ExprPrime
+2     $ ExprPrime Term                    id * id * id $          Term -> Factor TermPrime
+3     $ ExprPrime TermPrime Factor        id * id * id $          Factor -> id
+4     $ ExprPrime TermPrime id            id * id * id $          Match id
+5     $ ExprPrime TermPrime               * id * id $             TermPrime -> * Factor TermPrime
+6     $ ExprPrime TermPrime Factor *      * id * id $             Match *
+7     $ ExprPrime TermPrime Factor        id * id $               Factor -> id
+8     $ ExprPrime TermPrime id            id * id $               Match id
+9     $ ExprPrime TermPrime               * id $                  TermPrime -> * Factor TermPrime
+10    $ ExprPrime TermPrime Factor *      * id $                  Match *
+11    $ ExprPrime TermPrime Factor        id $                    Factor -> id
+12    $ ExprPrime TermPrime id            id $                    Match id
+13    $ ExprPrime TermPrime               $                       TermPrime -> epsilon
+14    $ ExprPrime                         $                       ExprPrime -> epsilon
+15    $                                   $                       Accept
+
+Result: String accepted successfully!
+
+Parse Tree:
+Expr
+Γö£ΓöÇΓöÇ Term
+Γöé   Γö£ΓöÇΓöÇ Factor
+Γöé   Γöé   ΓööΓöÇΓöÇ id
+Γöé   ΓööΓöÇΓöÇ TermPrime
+Γöé       Γö£ΓöÇΓöÇ *
+Γöé       Γö£ΓöÇΓöÇ Factor
+Γöé       Γöé   ΓööΓöÇΓöÇ id
+Γöé       ΓööΓöÇΓöÇ TermPrime
+Γöé           Γö£ΓöÇΓöÇ *
+Γöé           Γö£ΓöÇΓöÇ Factor
+Γöé           Γöé   ΓööΓöÇΓöÇ id
+Γöé           ΓööΓöÇΓöÇ TermPrime
+Γöé               ΓööΓöÇΓöÇ epsilon
+ΓööΓöÇΓöÇ ExprPrime
+    ΓööΓöÇΓöÇ epsilon
+
+========================================
+  Output files written to output/
+========================================

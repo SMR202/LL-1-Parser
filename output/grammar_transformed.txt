@@ -1,10 +1,9 @@
 After Left Factoring:
-Stmt -> a | if Cond then Stmt StmtPrime
-StmtPrime -> epsilon | else Stmt
-Cond -> b
+Start -> Alpha a | b
+Alpha -> Alpha c | Start d | epsilon
 
 After Left Recursion Removal:
-Stmt -> a | if Cond then Stmt StmtPrime
-StmtPrime -> epsilon | else Stmt
-Cond -> b
+Start -> Alpha a | b
+Alpha -> b d AlphaPrime | AlphaPrime
+AlphaPrime -> c AlphaPrime | a d AlphaPrime | epsilon
 

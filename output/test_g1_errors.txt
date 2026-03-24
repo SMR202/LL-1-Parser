@@ -1,0 +1,129 @@
+========================================
+  LL(1) Parser - Compiler Construction  
+========================================
+
+--- Original Grammar ---
+Start -> First Second
+First -> a | epsilon
+Second -> b
+
+--- After Left Factoring ---
+Start -> First Second
+First -> a | epsilon
+Second -> b
+
+--- After Left Recursion Removal ---
+Start -> First Second
+First -> a | epsilon
+Second -> b
+
+--- FIRST Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FIRST Set                              |
++----------------------+----------------------------------------+
+| First                | { a, epsilon }                         |
+| Second               | { b }                                  |
+| Start                | { a, b }                               |
++----------------------+----------------------------------------+
+
+--- FOLLOW Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FOLLOW Set                             |
++----------------------+----------------------------------------+
+| First                | { b }                                  |
+| Second               | { $ }                                  |
+| Start                | { $ }                                  |
++----------------------+----------------------------------------+
+
+--- LL(1) Parsing Table ---
+                | a                     | b                     | $                     |
+----------------+-----------------------+-----------------------+-----------------------+
+Start           | Start -> First Second | Start -> First Second |                       |
+First           | First -> a            | First -> epsilon      |                       |
+Second          |                       | Second -> b           |                       |
+----------------+-----------------------+-----------------------+-----------------------+
+
+The grammar IS LL(1).
+
+========================================
+  Parsing Input Strings
+========================================
+
+--- Parsing: "a" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             a $                     Start -> First Second
+2     $ Second First                      a $                     First -> a
+3     $ Second a                          a $                     Match a
+4     $ Second                            $                       ERROR: Unexpected '$'
+                                                                  Expected: b
+                                                                  Skipping '$'
+
+Result: Parsing completed with 1 error(s).
+
+Errors:
+  [Error 1] Error at position 2: Unexpected '$'
+         Expected: b
+            Recovery: Skipping '$'
+
+Parse Tree:
+Start
+Γö£ΓöÇΓöÇ First
+Γöé   ΓööΓöÇΓöÇ a
+ΓööΓöÇΓöÇ Second
+
+--- Parsing: "a a" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             a a $                   Start -> First Second
+2     $ Second First                      a a $                   First -> a
+3     $ Second a                          a a $                   Match a
+4     $ Second                            a $                     ERROR: Unexpected 'a'
+                                                                  Expected: b
+                                                                  Skipping 'a'
+5     $ Second                            $                       ERROR: Unexpected '$'
+                                                                  Expected: b
+                                                                  Skipping '$'
+
+Result: Parsing completed with 2 error(s).
+
+Errors:
+  [Error 1] Error at position 2: Unexpected 'a'
+         Expected: b
+            Recovery: Skipping 'a'
+  [Error 2] Error at position 3: Unexpected '$'
+         Expected: b
+            Recovery: Skipping '$'
+
+Parse Tree:
+Start
+Γö£ΓöÇΓöÇ First
+Γöé   ΓööΓöÇΓöÇ a
+ΓööΓöÇΓöÇ Second
+
+--- Parsing: "c" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             c $                     ERROR: Unexpected 'c'
+                                                                  Expected: a or b
+                                                                  Skipping 'c'
+2     $ Start                             $                       ERROR: Unexpected '$'
+                                                                  Expected: a or b
+                                                                  Skipping '$'
+
+Result: Parsing completed with 2 error(s).
+
+Errors:
+  [Error 1] Error at position 1: Unexpected 'c'
+         Expected: a, b
+            Recovery: Skipping 'c'
+  [Error 2] Error at position 2: Unexpected '$'
+         Expected: a, b
+            Recovery: Skipping '$'
+
+Parse Tree:
+Start
+
+========================================
+  Output files written to output/
+========================================

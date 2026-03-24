@@ -34,13 +34,13 @@ void ParseTree::displayHelper(TreeNode* node, int depth, bool isLast,
 
     std::cout << prefix;
     if (depth > 0) {
-        std::cout << (isLast ? "└── " : "├── ");
+        std::cout << (isLast ? "|--- " : "|--- ");
     }
     std::cout << node->symbol << std::endl;
 
     std::string childPrefix = prefix;
     if (depth > 0) {
-        childPrefix += (isLast ? "    " : "│   ");
+        childPrefix += (isLast ? "    " : "|   ");
     }
 
     for (size_t i = 0; i < node->children.size(); i++) {
@@ -65,7 +65,7 @@ void ParseTree::toStringHelper(TreeNode* node, int depth, bool isLast,
 
     result += prefix;
     if (depth > 0) {
-        result += (isLast ? "└── " : "├── ");
+        result += (isLast ? "|--- " : "|--- ");
     }
     result += node->symbol + "\n";
 

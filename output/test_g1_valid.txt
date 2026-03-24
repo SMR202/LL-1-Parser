@@ -1,0 +1,91 @@
+========================================
+  LL(1) Parser - Compiler Construction  
+========================================
+
+--- Original Grammar ---
+Start -> First Second
+First -> a | epsilon
+Second -> b
+
+--- After Left Factoring ---
+Start -> First Second
+First -> a | epsilon
+Second -> b
+
+--- After Left Recursion Removal ---
+Start -> First Second
+First -> a | epsilon
+Second -> b
+
+--- FIRST Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FIRST Set                              |
++----------------------+----------------------------------------+
+| First                | { a, epsilon }                         |
+| Second               | { b }                                  |
+| Start                | { a, b }                               |
++----------------------+----------------------------------------+
+
+--- FOLLOW Sets ---
++----------------------+----------------------------------------+
+| Non-Terminal          | FOLLOW Set                             |
++----------------------+----------------------------------------+
+| First                | { b }                                  |
+| Second               | { $ }                                  |
+| Start                | { $ }                                  |
++----------------------+----------------------------------------+
+
+--- LL(1) Parsing Table ---
+                | a                     | b                     | $                     |
+----------------+-----------------------+-----------------------+-----------------------+
+Start           | Start -> First Second | Start -> First Second |                       |
+First           | First -> a            | First -> epsilon      |                       |
+Second          |                       | Second -> b           |                       |
+----------------+-----------------------+-----------------------+-----------------------+
+
+The grammar IS LL(1).
+
+========================================
+  Parsing Input Strings
+========================================
+
+--- Parsing: "a b" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             a b $                   Start -> First Second
+2     $ Second First                      a b $                   First -> a
+3     $ Second a                          a b $                   Match a
+4     $ Second                            b $                     Second -> b
+5     $ b                                 b $                     Match b
+6     $                                   $                       Accept
+
+Result: String accepted successfully!
+
+Parse Tree:
+Start
+Γö£ΓöÇΓöÇ First
+Γöé   ΓööΓöÇΓöÇ a
+ΓööΓöÇΓöÇ Second
+    ΓööΓöÇΓöÇ b
+
+--- Parsing: "b" ---
+Step  Stack                               Input                   Action
+------------------------------------------------------------------------------------------
+1     $ Start                             b $                     Start -> First Second
+2     $ Second First                      b $                     First -> epsilon
+3     $ Second                            b $                     Second -> b
+4     $ b                                 b $                     Match b
+5     $                                   $                       Accept
+
+Result: String accepted successfully!
+
+Parse Tree:
+Start
+Γö£ΓöÇΓöÇ First
+Γöé   ΓööΓöÇΓöÇ epsilon
+ΓööΓöÇΓöÇ Second
+    ΓööΓöÇΓöÇ b
+
+========================================
+  Output files written to output/
+========================================
